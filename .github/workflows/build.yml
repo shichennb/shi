@@ -1,0 +1,77 @@
+name: Build APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install SDK NDK CMake and Rust
+        run: |
+          set -euo pipefail
+          yes | sdkmanager --licenses >/dev/null 2>&1 || true
+          sdkmanager --install "platform-tools" "platforms;android-37.0" \
+            "build-tools;36.0.0" "ndk;29.0.14206865" "cmake;3.22.1"
+          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs -o /tmp/rustup-init.sh
+          sh /tmp/rustup-init.sh -y --profile minimal --default-toolchain stable
+          . "$HOME/.cargo/env"
+          rustup target add aarch64-linux-android
+
+      - name: Unpack sign and assemble
+        run: |
+          set -euo pipefail
+          P="$GITHUB_WORKSPACE"
+          if [ ! -f "$P/settings.gradle" ]; then
+            Z="$(find "$P" -maxdepth 1 -name '*.zip' -print -quit)"
+            if [ -z "$Z" ]; then
+              echo "::error::仓库根没有 settings.gradle，也没有任何 .zip 源码包"
+              ls -la "$P"
+              exit 1
+            fi
+            mkdir -p "$P/src"
+            unzip -q -o "$Z" -d "$P/src"
+            S="$(find "$P/src" -name settings.gradle -not -path '*/third_party/*' -print -quit)"
+            if [ -z "$S" ]; then
+              echo "::error::解压后没有找到 settings.gradle"
+              exit 1
+            fi
+            P="$(dirname "$S")"
+          fi
+          chmod +x "$P/gradlew"
+          cd "$P"
+          keytool -genkeypair -keystore release.jks -alias shiyi -keyalg RSA \
+            -keysize 2048 -validity 10000 -storepass shiyi123456 -keypass shiyi123456 \
+            -dname "CN=Shiyi, OU=Dev, O=Shiyi, L=Beijing, ST=Beijing, C=CN"
+          printf 'storeFile=release.jks\nstorePassword=shiyi123456\nkeyAlias=shiyi\nkeyPassword=shiyi123456\n' \
+            > keystore.properties
+          ./gradlew :manager:tasks --no-daemon --console=plain
+          ./gradlew :manager:assembleRelease -x lint --no-daemon --console=plain
+
+      - name: Upload APK
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: shiyi-apk
+          path: '**/build/outputs/apk/release/*.apk'
+          if-no-files-found: warn
+          retention-days: 30
