@@ -1,12 +1,12 @@
 {
-  "latest_version_code": 100000,
-  "latest_version_name": "1.0.0",
-  "min_version_code": 100000,
-  "download_url": "https://github.com/shichennb/shiyi-ota/releases/download/v1.0.0/shiyi-1.0.0.apk",
+  "latest_version_code": 100001,
+  "latest_version_name": "1.0.1",
+  "min_version_code": 100001,
+  "download_url": "https://github.com/shichennb/shiyi-ota/releases/download/v1.0.1/shiyi-1.0.1.apk",
   "changelog": "",
   "server_version": "1.0.0",
   "author": "十一",
   "announcement_title": "公告",
   "announcement": "欢迎使用十一提权助手。\n\n请确保设备已获取 Root 权限，并随时关注版本更新。",
-  "info_url": "https://github.com/shichennb/shiyi-ota"
+  "info_url": "https://1814216951.share.123pan.cn/123pan/SupbVv-1cN4d"
 }
